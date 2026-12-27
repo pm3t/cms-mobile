@@ -6,6 +6,11 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FFFFFF"
+    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.mirmatheorara1steam.eklesia",
@@ -15,19 +20,26 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "splash": {
+        "image": "./assets/splash-icon.png",
+        "resizeMode": "contain",
+        "backgroundColor": "#FFFFFF"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.mirmatheorara1steam.eklesia"
     },
     "web": {
+      "name": "Eklesia",
+      "shortName": "Eklesia",
       "favicon": "./assets/favicon.png",
       "display": "standalone",
       "orientation": "portrait",
-      "themeColor": "#4F46E5",
+      "themeColor": "#2563EB",
       "backgroundColor": "#FFFFFF"
     },
     "extra": {

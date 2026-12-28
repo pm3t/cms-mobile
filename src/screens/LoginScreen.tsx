@@ -8,9 +8,11 @@ import {
   ActivityIndicator,
   ScrollView,
   Platform,
+  Image,
 } from 'react-native';
+import axios from 'axios';
 import { Ionicons } from '@expo/vector-icons';
-import { client, DEFAULT_TENANT_ID, getInitialTenantId } from '../api/client';
+import { client, DEFAULT_TENANT_ID, getInitialTenantId, SERVER_BASE_URL, resolveMediaUrl } from '../api/client';
 import ChurchQRScannerModal from '../components/ChurchQRScannerModal';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { HolyGraceColors, Shadows } from '../theme/colors';
@@ -59,6 +61,36 @@ export default function LoginScreen({ onLogin }: { onLogin: () => void }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [churchInfo, setChurchInfo] = useState<{ name?: string; logoUrl?: string | null } | null>(null);
+  const [logoFailed, setLogoFailed] = useState(false);
+
+  // Fetch public church branding (logo + name) when tenantId changes
+  useEffect(() => {
+    const clean = tenantId.trim().toLowerCase();
+    if (!clean || clean.length < 2) {
+      setChurchInfo(null);
+      setLogoFailed(false);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      axios
+        .get(`${SERVER_BASE_URL}/api/public/church/${encodeURIComponent(clean)}`)
+        .then((res) => {
+          if (!cancelled && res.data) {
+            setChurchInfo({ name: res.data.name, logoUrl: res.data.logoUrl || null });
+            setLogoFailed(false);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setChurchInfo(null);
+        });
+    }, 350);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [tenantId]);
 
   const openScanner = () => {
     setError('');
@@ -184,10 +216,21 @@ export default function LoginScreen({ onLogin }: { onLogin: () => void }) {
     <ScrollView contentContainerStyle={styles.container}>
       {/* Brand Header */}
       <View style={styles.brandHeader}>
-        <View style={styles.emblemBadge}>
-          <Ionicons name="sparkles" size={26} color={HolyGraceColors.goldPrimary} />
-        </View>
-        <Text style={styles.brandTitle}>Eklesia Jemaat</Text>
+        {churchInfo?.logoUrl && !logoFailed ? (
+          <View style={[styles.emblemBadge, { backgroundColor: '#FFFFFF', padding: 6, overflow: 'hidden' }]}>
+            <Image
+              source={{ uri: resolveMediaUrl(churchInfo.logoUrl) }}
+              style={{ width: '100%', height: '100%' }}
+              resizeMode="contain"
+              onError={() => setLogoFailed(true)}
+            />
+          </View>
+        ) : (
+          <View style={styles.emblemBadge}>
+            <Ionicons name="sparkles" size={26} color={HolyGraceColors.goldPrimary} />
+          </View>
+        )}
+        <Text style={styles.brandTitle}>{churchInfo?.name || 'Eklesia Jemaat'}</Text>
         <Text style={styles.brandSubtitle}>
           Portal Layanan & Komunitas Iman Jemaat
         </Text>

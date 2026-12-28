@@ -82,6 +82,17 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://192.168.1.12:3000/api
 
 export const SERVER_BASE_URL = API_URL.replace(/\/api\/mobile$/, '');
 
+export function resolveMediaUrl(url?: string | null): string {
+  if (!url) return '';
+  const trimmed = url.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('data:')) {
+    return trimmed;
+  }
+  const normalizedPath = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  return `${SERVER_BASE_URL}${normalizedPath}`;
+}
+
 export const client = axios.create({
   baseURL: API_URL,
   headers: {

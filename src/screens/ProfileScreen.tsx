@@ -19,7 +19,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
 import QRCode from 'react-native-qrcode-svg';
 import { Ionicons } from '@expo/vector-icons';
-import { client, SERVER_BASE_URL } from '../api/client';
+import { client, SERVER_BASE_URL, resolveMediaUrl } from '../api/client';
 import { HolyGraceColors, Shadows } from '../theme/colors';
 
 const SERVER_URL = SERVER_BASE_URL;
@@ -27,6 +27,7 @@ const SERVER_URL = SERVER_BASE_URL;
 
 export default function ProfileScreen({ onLogout }: { onLogout: () => void }) {
   const [profile, setProfile] = useState<any>(null);
+  const [tenantLogoFailed, setTenantLogoFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'biodata' | 'family' | 'sacraments' | 'skills' | 'certificates'>('biodata');
   const [certificates, setCertificates] = useState<any[]>([]);
@@ -440,6 +441,21 @@ export default function ProfileScreen({ onLogout }: { onLogout: () => void }) {
           </TouchableOpacity>
           <Text style={styles.profileName}>{profile.firstName} {profile.lastName || ''}</Text>
           <Text style={styles.profileEmail}>{profile.email}</Text>
+          {profile.tenant?.name ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6, backgroundColor: '#f1f5f9', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
+              {profile.tenant.logoUrl && !tenantLogoFailed ? (
+                <Image
+                  source={{ uri: resolveMediaUrl(profile.tenant.logoUrl) }}
+                  style={{ width: 16, height: 16, borderRadius: 4, marginRight: 6 }}
+                  resizeMode="contain"
+                  onError={() => setTenantLogoFailed(true)}
+                />
+              ) : null}
+              <Text style={{ fontSize: 12, fontWeight: '600', color: '#334155' }} numberOfLines={1}>
+                {profile.tenant.name}
+              </Text>
+            </View>
+          ) : null}
           
           <TouchableOpacity 
             style={styles.memberCardBtn} 
@@ -981,9 +997,20 @@ export default function ProfileScreen({ onLogout }: { onLogout: () => void }) {
             {/* Card Header with Logo & Tenant Name */}
             <View style={styles.memberCardHeader}>
               <View style={styles.headerLogoRow}>
-                <View style={styles.headerCrestCircle}>
-                  <Ionicons name="sparkles" size={13} color={HolyGraceColors.goldAccent} />
-                </View>
+                {profile?.tenant?.logoUrl && !tenantLogoFailed ? (
+                  <View style={[styles.headerCrestCircle, { backgroundColor: '#FFFFFF', padding: 2, overflow: 'hidden' }]}>
+                    <Image
+                      source={{ uri: resolveMediaUrl(profile.tenant.logoUrl) }}
+                      style={{ width: '100%', height: '100%' }}
+                      resizeMode="contain"
+                      onError={() => setTenantLogoFailed(true)}
+                    />
+                  </View>
+                ) : (
+                  <View style={styles.headerCrestCircle}>
+                    <Ionicons name="sparkles" size={13} color={HolyGraceColors.goldAccent} />
+                  </View>
+                )}
                 <Text style={styles.memberCardTenantName} numberOfLines={1}>
                   {profile?.tenant?.name || 'Eklesia Church'}
                 </Text>

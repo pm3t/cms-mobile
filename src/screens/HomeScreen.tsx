@@ -21,6 +21,7 @@ import MinistryScreen from './MinistryScreen';
 import SmallGroupScreen from './SmallGroupScreen';
 import SacramentRequestScreen from './SacramentRequestScreen';
 import GameScreen from './GameScreen';
+import HelpBoardScreen from './HelpBoardScreen';
 import { HolyGraceColors, Shadows } from '../theme/colors';
 import {
   DAILY_VERSES,
@@ -43,6 +44,7 @@ export default function HomeScreen() {
   const [isSmallGroupOpen, setIsSmallGroupOpen] = useState(false);
   const [isSacramentOpen, setIsSacramentOpen] = useState(false);
   const [isGameOpen, setIsGameOpen] = useState(false);
+  const [isHelpBoardOpen, setIsHelpBoardOpen] = useState(false);
   const [verseIndex, setVerseIndex] = useState(getTodayVerseIndex());
 
   const currentVerse = getVerseByIndex(verseIndex);
@@ -178,6 +180,16 @@ export default function HomeScreen() {
       bg: HolyGraceColors.goldLight,
       border: HolyGraceColors.goldBorder,
       onPress: () => setIsPrayerOpen(true),
+    },
+    {
+      id: 'helpboard',
+      title: 'Tolong-Menolong',
+      subtitle: 'Ruang Diakonia',
+      icon: 'heart-circle-outline' as const,
+      color: '#E11D48',
+      bg: '#FFF1F2',
+      border: '#FECDD3',
+      onPress: () => setIsHelpBoardOpen(true),
     },
     {
       id: 'ministry',
@@ -556,6 +568,14 @@ export default function HomeScreen() {
         onRequestClose={() => setIsGameOpen(false)}
       >
         <GameScreen onClose={() => setIsGameOpen(false)} />
+      </Modal>
+
+      <Modal
+        visible={isHelpBoardOpen}
+        animationType="slide"
+        onRequestClose={() => setIsHelpBoardOpen(false)}
+      >
+        <HelpBoardScreen onClose={() => setIsHelpBoardOpen(false)} />
       </Modal>
     </View>
   );

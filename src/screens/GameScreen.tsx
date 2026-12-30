@@ -61,6 +61,16 @@ export default function GameScreen({ onClose }: GameScreenProps) {
   const [submittingTrivia, setSubmittingTrivia] = useState(false);
   const [triviaFeedback, setTriviaFeedback] = useState<any>(null);
 
+  // BONUS ROUND STATES (Endless randomized 5-question rounds with daily cap)
+  const [isBonusMode, setIsBonusMode] = useState(false);
+  const [bonusLoading, setBonusLoading] = useState(false);
+  const [bonusQuestions, setBonusQuestions] = useState<any[]>([]);
+  const [bonusIdx, setBonusIdx] = useState(0);
+  const [bonusDailyEarned, setBonusDailyEarned] = useState(0);
+  const [bonusDailyCap, setBonusDailyCap] = useState(100);
+  const [bonusFeedback, setBonusFeedback] = useState<any>(null);
+  const [bonusSelectedOption, setBonusSelectedOption] = useState<string | null>(null);
+
   // =========================================================================
   // LEADERBOARD STATES
   // =========================================================================
@@ -297,6 +307,107 @@ export default function GameScreen({ onClose }: GameScreenProps) {
     }
   };
 
+  const startBonusRound = async (categoryOverride?: string) => {
+    const cat = categoryOverride ?? selectedCategory;
+    setBonusLoading(true);
+    try {
+      const res = await client.get('/game/trivia/bonus', {
+        params: { category: cat !== 'ALL' ? cat : undefined },
+      });
+      const qs = (res.data.questions || []).map((q: any) => ({
+        ...q,
+        isAttempted: false,
+        isCorrect: null,
+        correctAnswer: null,
+        passageReference: null,
+        explanation: null,
+        userAnswer: null,
+        pointsEarned: 0,
+        capReached: false,
+      }));
+      setBonusQuestions(qs);
+      setBonusIdx(0);
+      setBonusSelectedOption(null);
+      setBonusFeedback(null);
+      setBonusDailyEarned(res.data.dailyBonusEarned ?? 0);
+      setBonusDailyCap(res.data.dailyBonusCap ?? 100);
+      setIsBonusMode(true);
+    } catch (err: any) {
+      Alert.alert('Gagal', err.response?.data?.error || 'Gagal memulai Ronde Bonus.');
+    } finally {
+      setBonusLoading(false);
+    }
+  };
+
+  const currentBonusQ = bonusQuestions[bonusIdx] || null;
+
+  const handleSubmitBonusTrivia = async (selectedOpt: string) => {
+    if (!currentBonusQ || submittingTrivia || currentBonusQ.isAttempted) return;
+
+    setBonusSelectedOption(selectedOpt);
+    setSubmittingTrivia(true);
+    try {
+      const res = await client.post('/game/trivia/bonus/submit', {
+        questionId: currentBonusQ.id,
+        answer: selectedOpt,
+      });
+
+      const {
+        isCorrect,
+        pointsEarned,
+        capReached,
+        dailyBonusEarned,
+        dailyBonusCap,
+        correctAnswer,
+        passageReference,
+        explanation,
+      } = res.data;
+
+      setBonusDailyEarned(dailyBonusEarned ?? bonusDailyEarned);
+      setBonusDailyCap(dailyBonusCap ?? bonusDailyCap);
+
+      setBonusQuestions((prev) =>
+        prev.map((q, idx) =>
+          idx === bonusIdx
+            ? {
+                ...q,
+                isAttempted: true,
+                isCorrect,
+                correctAnswer,
+                passageReference,
+                explanation,
+                userAnswer: selectedOpt,
+                pointsEarned,
+                capReached,
+              }
+            : q
+        )
+      );
+
+      setBonusFeedback({
+        isCorrect,
+        pointsEarned,
+        capReached,
+        correctAnswer,
+        passageReference,
+        explanation,
+      });
+
+      if (pointsEarned > 0) {
+        const profileRes = await client.get('/game/profile');
+        setProfile(profileRes.data);
+      }
+    } catch (err: any) {
+      Alert.alert('Gagal', err.response?.data?.error || err.message);
+    } finally {
+      setSubmittingTrivia(false);
+    }
+  };
+
+  const allMainTriviaDone =
+    triviaQuestions.length > 0 && triviaQuestions.every((q) => q.isAttempted);
+  const completedMainCount = triviaQuestions.filter((q) => q.isAttempted).length;
+
   // Keyboard Rows for Wordle
   const KEYBOARD_ROWS = [
     ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
@@ -516,6 +627,74 @@ export default function GameScreen({ onClose }: GameScreenProps) {
       {/* TAB 2: TANGGA IMAN (TRIVIA) */}
       {activeTab === 'TRIVIA' && (
         <ScrollView contentContainerStyle={styles.tabScrollContent}>
+          {/* Mode Banner: Kuis Utama vs Ronde Bonus */}
+          <View
+            style={{
+              backgroundColor: isBonusMode ? '#EFF6FF' : allMainTriviaDone ? '#ECFDF5' : '#FFFFFF',
+              borderWidth: 1,
+              borderColor: isBonusMode ? '#93C5FD' : allMainTriviaDone ? '#6EE7B7' : '#E2E8F0',
+              borderRadius: 14,
+              padding: 12,
+              marginBottom: 12,
+            }}
+          >
+            {isBonusMode ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#1E3A8A' }}>
+                    🎲 Ronde Bonus (5 Soal Acak)
+                  </Text>
+                  <Text style={{ fontSize: 11, color: '#3B82F6', marginTop: 2, fontWeight: '600' }}>
+                    Poin Bonus Hari Ini: {bonusDailyEarned} / {bonusDailyCap} Poin
+                    {bonusDailyEarned >= bonusDailyCap ? ' (Mode Latihan)' : ''}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => setIsBonusMode(false)}
+                  style={{
+                    backgroundColor: '#FFFFFF',
+                    borderWidth: 1,
+                    borderColor: '#BFDBFE',
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                    borderRadius: 8,
+                  }}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#1D4ED8' }}>← Kuis Utama</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: allMainTriviaDone ? '#065F46' : '#0F172A' }}>
+                    {allMainTriviaDone
+                      ? '🎉 Semua Soal Utama Selesai!'
+                      : `Progres Kuis Utama: ${completedMainCount}/${triviaQuestions.length}`}
+                  </Text>
+                  <Text style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>
+                    Ingin tambah skor lagi? Mainkan Ronde Bonus (+10 poin/soal, maks. 100/hari).
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => startBonusRound()}
+                  disabled={bonusLoading}
+                  style={{
+                    backgroundColor: '#2563EB',
+                    paddingHorizontal: 12,
+                    paddingVertical: 8,
+                    borderRadius: 10,
+                  }}
+                >
+                  {bonusLoading ? (
+                    <ActivityIndicator size="small" color="#fff" />
+                  ) : (
+                    <Text style={{ fontSize: 11, fontWeight: '800', color: '#FFFFFF' }}>🎲 Ronde Bonus</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            )}
+          </View>
+
           {/* Category Pills */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryScroll}>
             {[
@@ -531,6 +710,9 @@ export default function GameScreen({ onClose }: GameScreenProps) {
                 onPress={() => {
                   setSelectedCategory(cat.id);
                   setTriviaCurrentIdx(0);
+                  if (isBonusMode) {
+                    startBonusRound(cat.id);
+                  }
                 }}
               >
                 <Text
@@ -545,7 +727,151 @@ export default function GameScreen({ onClose }: GameScreenProps) {
             ))}
           </ScrollView>
 
-          {filteredTriviaQuestions.length === 0 ? (
+          {isBonusMode ? (
+            bonusLoading ? (
+              <View style={styles.emptyCard}>
+                <ActivityIndicator size="large" color="#2563eb" />
+                <Text style={[styles.emptySubtitle, { marginTop: 10 }]}>Mengacak 5 soal baru...</Text>
+              </View>
+            ) : currentBonusQ ? (
+              <View style={styles.triviaCard}>
+                <View style={styles.triviaMetaRow}>
+                  <View style={styles.catBadge}>
+                    <Text style={styles.catBadgeText}>
+                      BONUS • {currentBonusQ.category || 'UMUM'} • Soal {bonusIdx + 1} dari {bonusQuestions.length}
+                    </Text>
+                  </View>
+                  <Text style={styles.pointsEarnedText}>
+                    {bonusDailyEarned >= bonusDailyCap ? 'Latihan' : '+10 Poin'}
+                  </Text>
+                </View>
+
+                <Text style={styles.triviaQuestionText}>{currentBonusQ.question}</Text>
+
+                <View style={styles.triviaOptionsWrapper}>
+                  {(currentBonusQ.options || []).map((opt: string, idx: number) => {
+                    const isAttempted = currentBonusQ.isAttempted;
+                    const isCorrectAnswer = opt === currentBonusQ.correctAnswer;
+                    const isUserSelection = opt === currentBonusQ.userAnswer || opt === bonusSelectedOption;
+
+                    let icon = 'ellipse-outline';
+                    let iconColor = '#94a3b8';
+
+                    if (isAttempted) {
+                      if (isCorrectAnswer) {
+                        icon = 'checkmark-circle';
+                        iconColor = '#16a34a';
+                      } else if (isUserSelection) {
+                        icon = 'close-circle';
+                        iconColor = '#dc2626';
+                      }
+                    } else if (isUserSelection) {
+                      icon = 'radio-button-on';
+                      iconColor = '#2563eb';
+                    }
+
+                    return (
+                      <TouchableOpacity
+                        key={idx}
+                        style={[
+                          styles.triviaOptionBtn,
+                          !isAttempted && isUserSelection && styles.triviaOptionSelected,
+                          isAttempted && isCorrectAnswer && styles.triviaOptionCorrect,
+                          isAttempted && isUserSelection && !isCorrectAnswer && styles.triviaOptionWrong,
+                        ]}
+                        disabled={isAttempted || submittingTrivia}
+                        onPress={() => handleSubmitBonusTrivia(opt)}
+                        activeOpacity={0.8}
+                      >
+                        <Ionicons name={icon as any} size={20} color={iconColor} style={{ marginRight: 10 }} />
+                        <Text
+                          style={[
+                            styles.triviaOptionText,
+                            !isAttempted && isUserSelection && { color: '#1d4ed8', fontWeight: '700' as const },
+                            isAttempted && isCorrectAnswer && { color: '#166534', fontWeight: '700' as const },
+                            isAttempted && isUserSelection && !isCorrectAnswer && { color: '#991b1b', fontWeight: '700' as const },
+                          ]}
+                        >
+                          {opt}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                {currentBonusQ.isAttempted && (
+                  <View
+                    style={[
+                      styles.explanationBox,
+                      currentBonusQ.isCorrect ? styles.explanationSuccess : styles.explanationFail,
+                    ]}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+                      <Ionicons
+                        name={currentBonusQ.isCorrect ? 'checkmark-circle' : 'information-circle'}
+                        size={20}
+                        color={currentBonusQ.isCorrect ? '#16a34a' : '#2563eb'}
+                        style={{ marginRight: 6 }}
+                      />
+                      <Text
+                        style={[
+                          styles.explanationTitle,
+                          { color: currentBonusQ.isCorrect ? '#166534' : '#1e3a8a' },
+                        ]}
+                      >
+                        {currentBonusQ.isCorrect
+                          ? currentBonusQ.capReached
+                            ? 'Jawaban Tepat! (Batas poin bonus harian tercapai)'
+                            : `Jawaban Tepat! (+${currentBonusQ.pointsEarned} Poin)`
+                          : 'Pembahasan Firman:'}
+                      </Text>
+                    </View>
+                    {currentBonusQ.passageReference && (
+                      <Text style={styles.explanationRef}>📍 Referensi: {currentBonusQ.passageReference}</Text>
+                    )}
+                    <Text style={styles.explanationText}>
+                      {currentBonusQ.explanation || 'Renungkanlah firman ini setiap hari dalam kehidupan Anda.'}
+                    </Text>
+                  </View>
+                )}
+
+                <View style={styles.navButtonsRow}>
+                  <TouchableOpacity
+                    style={[styles.navBtn, bonusIdx === 0 && { opacity: 0.4 }]}
+                    disabled={bonusIdx === 0}
+                    onPress={() => {
+                      setBonusIdx((prev) => Math.max(0, prev - 1));
+                      setBonusSelectedOption(null);
+                    }}
+                  >
+                    <Ionicons name="arrow-back" size={16} color="#475569" style={{ marginRight: 4 }} />
+                    <Text style={styles.navBtnText}>Sebelumnya</Text>
+                  </TouchableOpacity>
+
+                  {bonusIdx < bonusQuestions.length - 1 ? (
+                    <TouchableOpacity
+                      style={[styles.navBtn, styles.navBtnPrimary]}
+                      onPress={() => {
+                        setBonusIdx((prev) => Math.min(bonusQuestions.length - 1, prev + 1));
+                        setBonusSelectedOption(null);
+                      }}
+                    >
+                      <Text style={styles.navBtnPrimaryText}>Selanjutnya</Text>
+                      <Ionicons name="arrow-forward" size={16} color="#fff" style={{ marginLeft: 4 }} />
+                    </TouchableOpacity>
+                  ) : (
+                    <TouchableOpacity
+                      style={[styles.navBtn, { backgroundColor: '#059669', borderColor: '#059669' }]}
+                      onPress={() => startBonusRound()}
+                    >
+                      <Ionicons name="refresh" size={16} color="#fff" style={{ marginRight: 4 }} />
+                      <Text style={styles.navBtnPrimaryText}>Ronde Baru</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              </View>
+            ) : null
+          ) : filteredTriviaQuestions.length === 0 ? (
             <View style={styles.emptyCard}>
               <Ionicons name="book-outline" size={48} color="#94a3b8" />
               <Text style={styles.emptyTitle}>Belum Ada Pertanyaan</Text>

@@ -9,9 +9,8 @@ import {
   TouchableOpacity,
   Modal,
   Platform,
-  Image,
 } from 'react-native';
-import { client, resolveMediaUrl } from '../api/client';
+import { client } from '../api/client';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import CounselingScreen from './CounselingScreen';
@@ -32,7 +31,6 @@ import {
 export default function HomeScreen() {
   const [events, setEvents] = useState<any[]>([]);
   const [profile, setProfile] = useState<any>(null);
-  const [logoFailed, setLogoFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
 
@@ -279,20 +277,9 @@ export default function HomeScreen() {
                     Shalom, {profile?.firstName || 'Jemaat'} 🙏
                   </Text>
                 </View>
-                {profile?.tenant?.logoUrl && !logoFailed ? (
-                  <View style={[styles.crossEmblem, { backgroundColor: '#FFFFFF', padding: 4, overflow: 'hidden' }]}>
-                    <Image
-                      source={{ uri: resolveMediaUrl(profile.tenant.logoUrl) }}
-                      style={{ width: '100%', height: '100%' }}
-                      resizeMode="contain"
-                      onError={() => setLogoFailed(true)}
-                    />
-                  </View>
-                ) : (
-                  <View style={styles.crossEmblem}>
-                    <Ionicons name="sunny" size={20} color={HolyGraceColors.goldAccent} />
-                  </View>
-                )}
+                <View style={styles.crossEmblem}>
+                  <Ionicons name="sunny" size={20} color={HolyGraceColors.goldAccent} />
+                </View>
               </View>
 
               <View style={styles.scriptureBox}>

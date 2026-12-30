@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, Modal, Platform, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, Modal, Platform, Alert, Image } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,7 +8,7 @@ import HomeScreen from './src/screens/HomeScreen';
 import GivingScreen from './src/screens/GivingScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import MediaScreen from './src/screens/MediaScreen';
-import { client } from './src/api/client';
+import { client, resolveMediaUrl } from './src/api/client';
 import InboxScreen from './src/screens/InboxScreen';
 import { HolyGraceColors, Shadows } from './src/theme/colors';
 
@@ -44,6 +44,8 @@ function MainApp() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [isInboxOpen, setIsInboxOpen] = useState(false);
   const [churchName, setChurchName] = useState('Jemaat App');
+  const [churchLogoUrl, setChurchLogoUrl] = useState<string | null>(null);
+  const [logoFailed, setLogoFailed] = useState(false);
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
@@ -72,10 +74,20 @@ function MainApp() {
         setChurchName(res.data.tenant.name);
         await AsyncStorage.setItem('cached_church_name', res.data.tenant.name);
       }
+      const logo = res.data?.tenant?.logoUrl || null;
+      setChurchLogoUrl(logo);
+      setLogoFailed(false);
+      if (logo) {
+        await AsyncStorage.setItem('cached_church_logo', logo);
+      } else {
+        await AsyncStorage.removeItem('cached_church_logo');
+      }
     } catch (err) {
       console.log('Failed to fetch profile/tenant info:', err);
       const cached = await AsyncStorage.getItem('cached_church_name');
       if (cached) setChurchName(cached);
+      const cachedLogo = await AsyncStorage.getItem('cached_church_logo');
+      if (cachedLogo) setChurchLogoUrl(cachedLogo);
     }
   };
 
@@ -110,9 +122,20 @@ function MainApp() {
       {/* Top Sticky Header */}
       <View style={styles.topHeader}>
         <View style={styles.brandRow}>
-          <View style={styles.logoBadge}>
-            <Ionicons name="sparkles" size={16} color={HolyGraceColors.goldPrimary} />
-          </View>
+          {churchLogoUrl && !logoFailed ? (
+            <View style={[styles.logoBadge, { backgroundColor: '#FFFFFF', padding: 3, overflow: 'hidden', borderWidth: 1, borderColor: '#E2E8F0' }]}>
+              <Image
+                source={{ uri: resolveMediaUrl(churchLogoUrl) }}
+                style={{ width: '100%', height: '100%' }}
+                resizeMode="contain"
+                onError={() => setLogoFailed(true)}
+              />
+            </View>
+          ) : (
+            <View style={styles.logoBadge}>
+              <Ionicons name="sparkles" size={16} color={HolyGraceColors.goldPrimary} />
+            </View>
+          )}
           <View style={styles.brandTextContainer}>
             <View style={styles.titleRow}>
               <Text style={styles.headerAppTitle}>Eklesia</Text>

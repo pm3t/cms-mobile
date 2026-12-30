@@ -274,11 +274,6 @@ export default function HomeScreen() {
             <View style={styles.heroCard}>
               <View style={styles.heroHeaderRow}>
                 <View style={styles.greetingContainer}>
-                  {profile?.tenant?.name ? (
-                    <Text style={[styles.heroDateBadge, { color: HolyGraceColors.goldAccent, fontWeight: '700', marginBottom: 2 }]} numberOfLines={1}>
-                      {profile.tenant.name}
-                    </Text>
-                  ) : null}
                   <Text style={styles.heroDateBadge}>{getTodayFormatted()}</Text>
                   <Text style={styles.heroGreetingText}>
                     Shalom, {profile?.firstName || 'Jemaat'} 🙏
